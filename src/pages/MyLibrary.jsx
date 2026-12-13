@@ -1,7 +1,8 @@
 
-import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { openDB } from 'idb';
+
 import {
   Search,
   Upload,
@@ -13,13 +14,7 @@ import {
   BookMarked
 } from 'lucide-react';
 
-const dbPromise = openDB('ReadFlowDB', 2, {
-  upgrade(db) {
-    if (!db.objectStoreNames.contains('books')) {
-      db.createObjectStore('books', { keyPath: 'id' });
-    }
-  }
-});
+const dbPromise = openDB('ReadFlowDB', 2);
 
 function MyLibrary() {
   const navigate = useNavigate();
@@ -31,74 +26,142 @@ function MyLibrary() {
   const [file, setFile] = useState(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All');
+  const [uploading, setUploading] = useState(false);
 
+  // Load existing books
   async function loadBooks() {
-    const db = await dbPromise;
-    const savedBooks = await db.getAll('books');
-    setBooks(savedBooks);
+    try {
+      const db = await dbPromise;
+      const allBooks = await db.getAll('books');
+      setBooks(allBooks);
+    } catch (error) {
+      console.error('Loading books error:', error);
+      alert('Unable to load books: ' + error.message);
+    }
   }
 
   useEffect(() => {
     loadBooks();
   }, []);
 
-  async function addBook(e) {
-    e.preventDefault();
+  // Select PDF
+  function handleFileChange(event) {
+    const selectedFile = event.target.files[0];
 
-    if (!file || file.type !== 'application/pdf') {
-      alert('Please select a valid PDF file.');
+    if (!selectedFile) {
+      setFile(null);
       return;
     }
 
-    if (!title.trim() || !author.trim() || Number(pages) < 1) {
-      alert('Please enter valid book details.');
+    if (!selectedFile.name.toLowerCase().endsWith('.pdf')) {
+      alert('Please select a PDF file.');
+      event.target.value = '';
+      setFile(null);
       return;
     }
 
-    const newBook = {
-      id: crypto.randomUUID(),
-      title: title.trim(),
-      author: author.trim(),
-      pages: Number(pages),
-      file,
-      status: 'Want to Read',
-      currentPage: 0
-    };
-
-    const db = await dbPromise;
-    await db.add('books', newBook);
-
-    setTitle('');
-    setAuthor('');
-    setPages('');
-    setFile(null);
-
-    e.target.reset();
-
-    await loadBooks();
-    alert('Book uploaded successfully!');
+    setFile(selectedFile);
   }
 
-  async function changeStatus(id, status) {
-    const db = await dbPromise;
-    const book = await db.get('books', id);
+  // Upload book
+  async function addBook(event) {
+    event.preventDefault();
 
-    if (book) {
-      await db.put('books', { ...book, status });
+    const form = event.currentTarget;
+
+    if (uploading) return;
+
+    if (!title.trim() || !author.trim()) {
+      alert('Please enter the book title and author.');
+      return;
+    }
+
+    if (!pages || Number(pages) < 1) {
+      alert('Please enter a valid page count.');
+      return;
+    }
+
+    if (!file) {
+      alert('Please select a PDF file.');
+      return;
+    }
+
+    setUploading(true);
+
+    try {
+      const db = await dbPromise;
+
+      const newBook = {
+        id: crypto.randomUUID(),
+        title: title.trim(),
+        author: author.trim(),
+        pages: Number(pages),
+        file: file,
+        status: 'Want to Read',
+        currentPage: 0,
+        bookmarks: [],
+        sessions: []
+      };
+
+      await db.add('books', newBook);
+
       await loadBooks();
+
+      setTitle('');
+      setAuthor('');
+      setPages('');
+      setFile(null);
+      form.reset();
+
+      alert('Book uploaded successfully!');
+
+    } catch (error) {
+      console.error('Upload error:', error);
+      alert('Book upload failed: ' + error.message);
+    } finally {
+      setUploading(false);
     }
   }
 
+  // Update reading status
+  async function changeStatus(id, status) {
+    try {
+      const db = await dbPromise;
+      const book = await db.get('books', id);
+
+      if (!book) return;
+
+      await db.put('books', {
+        ...book,
+        status
+      });
+
+      await loadBooks();
+
+    } catch (error) {
+      console.error('Status error:', error);
+      alert('Unable to update book status.');
+    }
+  }
+
+  // Delete book
   async function deleteBook(id) {
-    if (!window.confirm('Are you sure you want to delete this book?')) {
+    if (!window.confirm('Do you want to delete this book?')) {
       return;
     }
 
-    const db = await dbPromise;
-    await db.delete('books', id);
-    await loadBooks();
+    try {
+      const db = await dbPromise;
+      await db.delete('books', id);
+      await loadBooks();
+
+    } catch (error) {
+      console.error('Delete error:', error);
+      alert('Unable to delete book.');
+    }
   }
 
+  // Search and filter
   const filteredBooks = books.filter((book) => {
     const matchesSearch =
       `${book.title} ${book.author}`
@@ -112,16 +175,25 @@ function MyLibrary() {
   });
 
   const currentlyReading = books.filter(
-    book => book.status === 'Currently Reading'
+    (book) => book.status === 'Currently Reading'
   ).length;
 
   const completedBooks = books.filter(
-    book => book.status === 'Completed'
+    (book) => book.status === 'Completed'
   ).length;
 
   const wantToRead = books.filter(
-    book => book.status === 'Want to Read'
+    (book) => book.status === 'Want to Read'
   ).length;
+
+  const coverColors = [
+    'cover-blue',
+    'cover-purple',
+    'cover-green',
+    'cover-peach',
+    'cover-pink',
+    'cover-teal'
+  ];
 
   return (
     <div className="library-page">
@@ -129,8 +201,12 @@ function MyLibrary() {
       {/* Page Heading */}
       <div className="library-page-heading">
         <div>
-          <p className="library-eyebrow">YOUR PERSONAL COLLECTION</p>
-          <h2>My Library <span>📚</span></h2>
+          <p className="library-eyebrow">
+            YOUR PERSONAL COLLECTION
+          </p>
+
+          <h2>My Library 📚</h2>
+
           <p className="library-subtitle">
             Your books, your pace, your reading journey.
           </p>
@@ -145,7 +221,7 @@ function MyLibrary() {
         </div>
       </div>
 
-      {/* Library Statistics */}
+      {/* Statistics */}
       <div className="library-overview-stats">
 
         <div className="library-overview-card">
@@ -204,7 +280,10 @@ function MyLibrary() {
           </div>
         </div>
 
-        <form className="library-upload-form" onSubmit={addBook}>
+        <form
+          className="library-upload-form"
+          onSubmit={addBook}
+        >
 
           <div className="library-form-fields">
 
@@ -242,6 +321,7 @@ function MyLibrary() {
               <strong>
                 {file ? file.name : 'Choose your PDF file'}
               </strong>
+
               <small>
                 {file ? 'PDF selected successfully' : 'PDF format only'}
               </small>
@@ -249,15 +329,19 @@ function MyLibrary() {
 
             <input
               type="file"
-              accept="application/pdf,.pdf"
-              onChange={(e) => setFile(e.target.files[0] || null)}
+              accept=".pdf,application/pdf"
+              onChange={handleFileChange}
               required
             />
           </label>
 
-          <button type="submit" className="library-upload-button">
+          <button
+            type="submit"
+            className="library-upload-button"
+            disabled={uploading}
+          >
             <Upload size={17} />
-            Upload Book
+            {uploading ? 'Uploading...' : 'Upload Book'}
           </button>
 
         </form>
@@ -267,9 +351,12 @@ function MyLibrary() {
       <div className="library-collection">
 
         <div className="library-collection-heading">
+
           <div>
             <h3>Your Books</h3>
-            <p>{filteredBooks.length} books in your collection</p>
+            <p>
+              {filteredBooks.length} books in your collection
+            </p>
           </div>
 
           <div className="library-search">
@@ -282,26 +369,44 @@ function MyLibrary() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+
         </div>
 
         {/* Filters */}
         <div className="library-filters">
-          {['All', 'Want to Read', 'Currently Reading', 'Completed'].map(
-            (item) => (
-              <button
-                key={item}
-                className={
-                  filter === item
-                    ? 'library-filter active'
-                    : 'library-filter'
-                }
-                onClick={() => setFilter(item)}
-                type="button"
-              >
-                {item}
-              </button>
-            )
-          )}
+
+          <button
+            type="button"
+            className={filter === 'All' ? 'library-filter active' : 'library-filter'}
+            onClick={() => setFilter('All')}
+          >
+            All
+          </button>
+
+          <button
+            type="button"
+            className={filter === 'Want to Read' ? 'library-filter active' : 'library-filter'}
+            onClick={() => setFilter('Want to Read')}
+          >
+            Want to Read
+          </button>
+
+          <button
+            type="button"
+            className={filter === 'Currently Reading' ? 'library-filter active' : 'library-filter'}
+            onClick={() => setFilter('Currently Reading')}
+          >
+            Currently Reading
+          </button>
+
+          <button
+            type="button"
+            className={filter === 'Completed' ? 'library-filter active' : 'library-filter'}
+            onClick={() => setFilter('Completed')}
+          >
+            Completed
+          </button>
+
         </div>
 
         {/* Book Cards */}
@@ -314,24 +419,29 @@ function MyLibrary() {
                   100,
                   Math.max(
                     0,
-                    (book.currentPage / book.pages) * 100
+                    ((book.currentPage || 0) / book.pages) * 100
                   )
                 )
               : 0;
 
-            const coverColors = [
-              'cover-blue',
-              'cover-purple',
-              'cover-green',
-              'cover-peach',
-              'cover-pink',
-              'cover-teal'
-            ];
+            let statusClass = 'want';
+
+            if (book.status === 'Completed') {
+              statusClass = 'completed';
+            } else if (book.status === 'Currently Reading') {
+              statusClass = 'reading';
+            }
 
             return (
-              <div className="library-book-card" key={book.id}>
+              <div
+                className="library-book-card"
+                key={book.id}
+              >
 
-                <div className={`library-book-cover ${coverColors[index % coverColors.length]}`}>
+                <div className={
+                  'library-book-cover ' +
+                  coverColors[index % coverColors.length]
+                }>
                   <div className="library-cover-decoration">
                     <BookOpen size={35} />
                   </div>
@@ -349,13 +459,7 @@ function MyLibrary() {
 
                 <div className="library-book-details">
 
-                  <span className={`library-status ${
-                    book.status === 'Completed'
-                      ? 'completed'
-                      : book.status === 'Currently Reading'
-                      ? 'reading'
-                      : 'want'
-                  }`}>
+                  <span className={'library-status ' + statusClass}>
                     {book.status}
                   </span>
 
@@ -371,22 +475,21 @@ function MyLibrary() {
                   </p>
 
                   <div className="library-progress">
-
                     <div>
                       <span>Reading progress</span>
                       <strong>{Math.round(progress)}%</strong>
                     </div>
 
                     <div className="library-progress-track">
-                      <div style={{ width: `${progress}%` }} />
+                      <div style={{ width: progress + '%' }} />
                     </div>
-
                   </div>
 
                   <select
                     value={book.status}
-                    onChange={(e) => changeStatus(book.id, e.target.value)}
-                    aria-label={`Reading status for ${book.title}`}
+                    onChange={(e) =>
+                      changeStatus(book.id, e.target.value)
+                    }
                   >
                     <option>Want to Read</option>
                     <option>Currently Reading</option>
@@ -394,14 +497,18 @@ function MyLibrary() {
                   </select>
 
                   <button
+                    type="button"
                     className="library-read-button"
-                    onClick={() => navigate(`/reader/${book.id}`)}
+                    onClick={() =>
+                      navigate('/reader/' + book.id)
+                    }
                   >
                     <BookOpen size={16} />
                     Read Book
                   </button>
 
                   <button
+                    type="button"
                     className="library-delete-button"
                     onClick={() => deleteBook(book.id)}
                   >
@@ -416,8 +523,10 @@ function MyLibrary() {
 
         </div>
 
+        {/* Empty State */}
         {filteredBooks.length === 0 && (
           <div className="library-empty-state">
+
             <Library size={38} />
 
             <h3>
@@ -431,6 +540,7 @@ function MyLibrary() {
                 ? 'Upload your first PDF book to start building your collection.'
                 : 'Try another search term or change the selected filter.'}
             </p>
+
           </div>
         )}
 

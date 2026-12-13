@@ -1,8 +1,8 @@
-
+import MyLibrary from './pages/MyLibrary';
 import Analytics from './pages/Analytics';
 import Goals from './pages/Goals';
 import Notebook from './pages/Notebook';
-import MyLibrary from './pages/MyLibrary';
+
 import Reader from './pages/Reader';
 import ReaderLibrary from './pages/ReaderLibrary';
 import Progress from './pages/Progress';
