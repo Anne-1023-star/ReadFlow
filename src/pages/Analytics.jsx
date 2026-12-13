@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 
 import {
   BookOpen,
@@ -25,7 +25,7 @@ import {
   ResponsiveContainer
 } from 'recharts';
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function getDateKey(date) {
   const year = date.getFullYear();

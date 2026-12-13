@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 
 import {
   BookOpen,
@@ -16,7 +16,7 @@ import {
   FileText
 } from 'lucide-react';
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function formatDuration(seconds) {
   const minutes = Math.floor(seconds / 60);

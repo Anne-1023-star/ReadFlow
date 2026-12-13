@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 
 import {
   Target,
@@ -14,7 +14,7 @@ import {
   Flag
 } from 'lucide-react';
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function getDateKey(date) {
   const year = date.getFullYear();

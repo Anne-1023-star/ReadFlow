@@ -1,10 +1,10 @@
 
 import { useEffect, useState } from 'react';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen } from 'lucide-react';
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function ReaderLibrary() {
   const [books, setBooks] = useState([]);

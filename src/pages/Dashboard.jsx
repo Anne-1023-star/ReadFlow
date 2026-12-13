@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 
 import {
   BookOpen,
@@ -19,7 +19,7 @@ import {
   Sparkles
 } from 'lucide-react';
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function getDateKey(date) {
   const year = date.getFullYear();

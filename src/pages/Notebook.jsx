@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 
 import {
   NotebookPen,
@@ -16,7 +16,7 @@ import {
   BookMarked
 } from 'lucide-react';
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function Notebook() {
   const [notes, setNotes] = useState([]);

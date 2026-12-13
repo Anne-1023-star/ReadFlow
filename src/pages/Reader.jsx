@@ -1,7 +1,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 import { Document, Page, pdfjs } from 'react-pdf';
 
 import {
@@ -23,7 +23,7 @@ import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function Reader() {
   const { bookId } = useParams();

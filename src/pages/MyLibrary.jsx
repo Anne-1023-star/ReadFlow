@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { openDB } from 'idb';
+import dbPromise from '../database';
 
 import {
   Search,
@@ -14,7 +14,7 @@ import {
   BookMarked
 } from 'lucide-react';
 
-const dbPromise = openDB('ReadFlowDB', 2);
+
 
 function MyLibrary() {
   const navigate = useNavigate();
